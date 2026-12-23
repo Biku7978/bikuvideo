@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,10 +7,11 @@
 <meta name="theme-color" content="#06120c">
 <title>BikuVideo - Watch & Share Videos</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#06120c;color:white;font-family:Arial,sans-serif}
-header{background:#020805;padding:16px 5%;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5;border-bottom:1px solid #173a26}
+header{background:#020805;padding:16px 5%;display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:5;border-bottom:1px solid #173a26;flex-wrap:wrap}
 .logo{font-size:26px;font-weight:bold;color:white}
 .logo span{color:#20d66b}
 button{border:0;border-radius:9px;padding:12px 18px;background:#19c866;color:#001b0b;font-weight:bold;cursor:pointer}
@@ -37,19 +39,31 @@ input,textarea{width:100%;padding:13px;margin:8px 0 14px;border:1px solid #36544
 label{font-size:14px;color:#c5d6ca}
 .hidden{display:none!important}
 .notice{padding:12px;border-radius:8px;background:#193624;color:#d5ffe2;margin:12px 0;white-space:pre-wrap}
+.like-btn{background:#173a27;color:white}
+.like-btn.liked{background:#c52d50;color:white}
 footer{text-align:center;color:#8da494;padding:30px;font-size:13px}
-@media(max-width:500px){.hero h1{font-size:24px}.logo{font-size:23px}header{padding:14px;gap:8px}header button{padding:10px;font-size:12px}}
+@media(max-width:500px){
+.hero h1{font-size:24px}
+.logo{font-size:23px}
+header{padding:14px}
+header button{padding:10px;font-size:12px}
+}
 </style>
 </head>
+
 <body>
 
 <header>
   <div class="logo">Biku<span>Video</span></div>
-  <button class="secondary" id="loginOpen">Admin Login</button>
-  <button class="secondary hidden" id="logoutBtn">Logout</button>
+  <div>
+    <button class="secondary" id="accountOpen">User Login / Signup</button>
+    <button class="secondary" id="loginOpen">Admin Login</button>
+    <button class="secondary hidden" id="logoutBtn">Logout</button>
+  </div>
 </header>
 
 <main class="container">
+
   <section class="hero">
     <h1>Watch. Share. Enjoy.</h1>
     <p>Welcome to BikuVideo — Your video sharing platform.</p>
@@ -57,13 +71,34 @@ footer{text-align:center;color:#8da494;padding:30px;font-size:13px}
 
   <input class="search" id="search" placeholder="Search videos...">
 
+  <section id="accountPanel" class="panel hidden">
+    <h2>User Login / Signup</h2>
+    <p class="muted">Create an account or login to like videos.</p>
+
+    <form id="accountForm">
+      <label>Email Address</label>
+      <input id="userEmail" type="email" required placeholder="Enter your email">
+
+      <label>Password</label>
+      <input id="userPassword" type="password" required minlength="6" placeholder="Minimum 6 characters">
+
+      <div class="actions">
+        <button type="submit" id="userLoginBtn">Login</button>
+        <button type="button" id="signupBtn">Create Account</button>
+      </div>
+      <button type="button" class="secondary" id="closeAccount" style="margin-top:10px">Close</button>
+    </form>
+  </section>
+
   <section id="loginPanel" class="panel hidden">
     <h2>Admin Login</h2>
     <form id="loginForm">
       <label>Email</label>
       <input id="email" type="email" required placeholder="Admin email">
+
       <label>Password</label>
       <input id="password" type="password" required placeholder="Password">
+
       <button type="submit">Login</button>
       <button type="button" class="secondary" id="closeLogin">Close</button>
     </form>
@@ -74,10 +109,13 @@ footer{text-align:center;color:#8da494;padding:30px;font-size:13px}
     <form id="uploadForm">
       <label>Video Title</label>
       <input id="title" required maxlength="150" placeholder="Enter video title">
+
       <label>Description</label>
       <textarea id="description" rows="3" placeholder="Video description"></textarea>
+
       <label>Select MP4 or WebM video (Max 50 MB)</label>
       <input id="videoFile" type="file" accept="video/mp4,video/webm" required>
+
       <button type="submit" id="uploadBtn">Upload Video</button>
     </form>
     <p class="muted">Uploaded videos will be saved as pending until approval.</p>
@@ -96,6 +134,7 @@ footer{text-align:center;color:#8da494;padding:30px;font-size:13px}
   <div id="videoGrid" class="grid">
     <p class="muted">Loading videos...</p>
   </div>
+
 </main>
 
 <footer>© 2026 BikuVideo. Share videos responsibly.</footer>
@@ -109,6 +148,9 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let currentUser = null;
 let isAdmin = false;
 let allVideos = [];
+let likeCounts = new Map();
+let myLikes = new Set();
+let searchTerm = "";
 
 const $ = id => document.getElementById(id);
 
@@ -133,7 +175,7 @@ async function checkAdmin(user) {
     .maybeSingle();
 
   if(error) {
-    console.error(error);
+    console.error("Admin check:",error);
     return false;
   }
 
@@ -146,20 +188,59 @@ async function refreshAuth() {
   currentUser = data.user || null;
   isAdmin = currentUser ? await checkAdmin(currentUser) : false;
 
+  $("accountOpen").classList.toggle("hidden",!!currentUser);
   $("loginOpen").classList.toggle("hidden",!!currentUser);
   $("logoutBtn").classList.toggle("hidden",!currentUser);
+
   $("uploadPanel").classList.toggle("hidden",!isAdmin);
   $("pendingPanel").classList.toggle("hidden",!isAdmin);
-
-  if(currentUser && !isAdmin) {
-    showMessage("This account does not have admin permission.");
-  }
 
   if(isAdmin) {
     await loadPendingVideos();
   } else {
     $("pendingList").replaceChildren();
   }
+
+  await loadLikeData();
+
+  if(allVideos.length) {
+    await renderVideos(getFilteredVideos());
+  }
+}
+
+async function loadLikeData() {
+  likeCounts = new Map();
+  myLikes = new Set();
+
+  const {data,error} = await db.rpc("get_video_like_counts");
+
+  if(error) {
+    console.error("Like count error:",error);
+  } else {
+    (data || []).forEach(item => {
+      likeCounts.set(item.video_id,Number(item.like_count));
+    });
+  }
+
+  if(currentUser) {
+    const {data:userLikes,error:userLikeError} = await db
+      .from("video_likes")
+      .select("video_id")
+      .eq("user_id",currentUser.id);
+
+    if(userLikeError) {
+      console.error("User likes error:",userLikeError);
+    } else {
+      (userLikes || []).forEach(item => myLikes.add(item.video_id));
+    }
+  }
+}
+
+function getFilteredVideos() {
+  return allVideos.filter(v =>
+    (v.title || "").toLowerCase().includes(searchTerm) ||
+    (v.description || "").toLowerCase().includes(searchTerm)
+  );
 }
 
 function makeCard(video,url) {
@@ -188,6 +269,14 @@ function makeCard(video,url) {
   const actions = document.createElement("div");
   actions.className = "actions";
 
+  const likeBtn = document.createElement("button");
+  const liked = myLikes.has(video.id);
+  const count = likeCounts.get(video.id) || 0;
+
+  likeBtn.className = liked ? "like-btn liked" : "like-btn";
+  likeBtn.textContent = (liked ? "❤️ Liked " : "🤍 Like ") + count;
+  likeBtn.onclick = () => toggleLike(video.id,likeBtn);
+
   const download = document.createElement("a");
   download.href = url;
   download.download = video.title + ".mp4";
@@ -200,7 +289,7 @@ function makeCard(video,url) {
   downloadBtn.textContent = "Download";
 
   download.appendChild(downloadBtn);
-  actions.appendChild(download);
+  actions.append(likeBtn,download);
 
   body.append(title,desc,date,actions);
   card.append(player,body);
@@ -230,7 +319,9 @@ async function loadVideos() {
   }
 
   allVideos = data || [];
-  await renderVideos(allVideos);
+
+  await loadLikeData();
+  await renderVideos(getFilteredVideos());
 }
 
 async function renderVideos(videos) {
@@ -256,6 +347,47 @@ async function renderVideos(videos) {
 
     $("videoGrid").appendChild(makeCard(video,data.signedUrl));
   }
+}
+
+async function toggleLike(videoId,button) {
+  if(!currentUser) {
+    $("accountPanel").classList.remove("hidden");
+    showMessage("Please login or create an account to like videos.");
+    $("accountPanel").scrollIntoView({behavior:"smooth"});
+    return;
+  }
+
+  button.disabled = true;
+
+  if(myLikes.has(videoId)) {
+    const {error} = await db
+      .from("video_likes")
+      .delete()
+      .eq("video_id",videoId)
+      .eq("user_id",currentUser.id);
+
+    if(error) {
+      showMessage("Unlike failed: " + error.message);
+      button.disabled = false;
+      return;
+    }
+  } else {
+    const {error} = await db
+      .from("video_likes")
+      .insert({
+        video_id:videoId,
+        user_id:currentUser.id
+      });
+
+    if(error) {
+      showMessage("Like failed: " + error.message);
+      button.disabled = false;
+      return;
+    }
+  }
+
+  await loadLikeData();
+  await renderVideos(getFilteredVideos());
 }
 
 async function loadPendingVideos() {
@@ -364,17 +496,91 @@ async function updateVideoStatus(videoId,status,button) {
   await loadVideos();
 }
 
-$("search").addEventListener("input",event => {
-  const term = event.target.value.toLowerCase();
+/* USER LOGIN */
+$("accountOpen").onclick = () => {
+  $("accountPanel").classList.remove("hidden");
+  $("loginPanel").classList.add("hidden");
+};
 
-  renderVideos(allVideos.filter(v =>
-    (v.title || "").toLowerCase().includes(term) ||
-    (v.description || "").toLowerCase().includes(term)
-  ));
+$("closeAccount").onclick = () => {
+  $("accountPanel").classList.add("hidden");
+};
+
+$("accountForm").addEventListener("submit",async event => {
+  event.preventDefault();
+  clearMessage();
+
+  const email = $("userEmail").value.trim();
+  const password = $("userPassword").value;
+
+  $("userLoginBtn").disabled = true;
+  $("signupBtn").disabled = true;
+
+  const {error} = await db.auth.signInWithPassword({email,password});
+
+  $("userLoginBtn").disabled = false;
+  $("signupBtn").disabled = false;
+
+  if(error) {
+    showMessage("Login failed: " + error.message);
+    return;
+  }
+
+  $("accountPanel").classList.add("hidden");
+  $("accountForm").reset();
+
+  await refreshAuth();
+  showMessage("Login successful! Welcome to BikuVideo.");
 });
 
+/* USER SIGNUP */
+$("signupBtn").onclick = async () => {
+  clearMessage();
+
+  const email = $("userEmail").value.trim();
+  const password = $("userPassword").value;
+
+  if(!email || !password) {
+    showMessage("Please enter your email and password.");
+    return;
+  }
+
+  if(password.length < 6) {
+    showMessage("Password must be at least 6 characters.");
+    return;
+  }
+
+  $("signupBtn").disabled = true;
+  $("signupBtn").textContent = "Creating account...";
+
+  const {data,error} = await db.auth.signUp({
+    email,
+    password
+  });
+
+  $("signupBtn").disabled = false;
+  $("signupBtn").textContent = "Create Account";
+
+  if(error) {
+    showMessage("Signup failed: " + error.message);
+    return;
+  }
+
+  $("accountForm").reset();
+
+  if(data.session) {
+    $("accountPanel").classList.add("hidden");
+    await refreshAuth();
+    showMessage("Account created successfully! You are logged in.");
+  } else {
+    showMessage("Account created! Please check your email and verify your account, then login.");
+  }
+};
+
+/* ADMIN LOGIN */
 $("loginOpen").onclick = () => {
   $("loginPanel").classList.remove("hidden");
+  $("accountPanel").classList.add("hidden");
 };
 
 $("closeLogin").onclick = () => {
@@ -391,7 +597,7 @@ $("loginForm").addEventListener("submit",async event => {
   });
 
   if(error) {
-    showMessage(error.message);
+    showMessage("Login failed: " + error.message);
     return;
   }
 
@@ -400,15 +606,29 @@ $("loginForm").addEventListener("submit",async event => {
 
   await refreshAuth();
 
-  showMessage(isAdmin ? "Admin login successful!" : "Logged in, but admin permission is missing.");
+  showMessage(isAdmin ? "Admin login successful!" : "This account does not have admin permission.");
 });
 
+/* LOGOUT */
 $("logoutBtn").onclick = async () => {
-  await db.auth.signOut();
+  const {error} = await db.auth.signOut();
+
+  if(error) {
+    showMessage("Logout failed: " + error.message);
+    return;
+  }
+
   await refreshAuth();
-  showMessage("Logged out.");
+  showMessage("Logged out successfully.");
 };
 
+/* SEARCH */
+$("search").addEventListener("input",event => {
+  searchTerm = event.target.value.toLowerCase().trim();
+  renderVideos(getFilteredVideos());
+});
+
+/* ADMIN VIDEO UPLOAD */
 $("uploadForm").addEventListener("submit",async event => {
   event.preventDefault();
   clearMessage();
@@ -467,7 +687,6 @@ $("uploadForm").addEventListener("submit",async event => {
     }
 
     $("uploadForm").reset();
-
     showMessage("Upload complete! Video is pending admin approval.");
 
     await loadPendingVideos();
@@ -480,16 +699,19 @@ $("uploadForm").addEventListener("submit",async event => {
   }
 });
 
+/* AUTH STATE */
 db.auth.onAuthStateChange(() => {
   setTimeout(async () => {
     await refreshAuth();
   },0);
 });
 
+/* START WEBSITE */
 (async function start() {
   await refreshAuth();
   await loadVideos();
 })();
 </script>
+
 </body>
 </html>
