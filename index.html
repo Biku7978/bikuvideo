@@ -13,8 +13,9 @@ header{background:#020805;padding:16px 5%;display:flex;align-items:center;justif
 .logo{font-size:26px;font-weight:bold;color:white}
 .logo span{color:#20d66b}
 button{border:0;border-radius:9px;padding:12px 18px;background:#19c866;color:#001b0b;font-weight:bold;cursor:pointer}
-button:disabled{opacity:.5}
+button:disabled{opacity:.5;cursor:not-allowed}
 .secondary{background:#173a27;color:white}
+.reject{background:#8c2525;color:white}
 .container{max-width:1050px;margin:auto;padding:22px 16px}
 .hero{padding:28px 20px;background:linear-gradient(120deg,#103b24,#06120c);border:1px solid #205b36;border-radius:18px}
 .hero h1{font-size:30px;margin:0 0 10px}
@@ -30,12 +31,14 @@ h2{font-size:21px}
 .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .actions button{flex:1}
 .panel{background:#102017;border:1px solid #31523d;border-radius:14px;padding:18px;margin:22px 0}
+.pending-item{background:#07140c;border:1px solid #31523d;border-radius:10px;padding:14px;margin:12px 0}
+.pending-item h3{overflow-wrap:anywhere;margin-top:0}
 input,textarea{width:100%;padding:13px;margin:8px 0 14px;border:1px solid #365441;border-radius:8px;background:#07140c;color:white;font-size:15px}
 label{font-size:14px;color:#c5d6ca}
 .hidden{display:none!important}
 .notice{padding:12px;border-radius:8px;background:#193624;color:#d5ffe2;margin:12px 0;white-space:pre-wrap}
 footer{text-align:center;color:#8da494;padding:30px;font-size:13px}
-@media(max-width:500px){.hero h1{font-size:24px}.logo{font-size:23px}header{padding:14px}}
+@media(max-width:500px){.hero h1{font-size:24px}.logo{font-size:23px}header{padding:14px;gap:8px}header button{padding:10px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -80,6 +83,13 @@ footer{text-align:center;color:#8da494;padding:30px;font-size:13px}
     <p class="muted">Uploaded videos will be saved as pending until approval.</p>
   </section>
 
+  <section id="pendingPanel" class="panel hidden">
+    <h2>Pending Videos - Admin Approval</h2>
+    <div id="pendingList">
+      <p class="muted">Loading pending videos...</p>
+    </div>
+  </section>
+
   <div id="message" class="notice hidden"></div>
 
   <h2>Latest Videos</h2>
@@ -95,6 +105,7 @@ const SUPABASE_URL = "https://dyuovjrmxglslcdxrwdw.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_BTceCr17-BfcA4LWzh1Ljg_BWTDQvHq";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
 let currentUser = null;
 let isAdmin = false;
 let allVideos = [];
@@ -105,10 +116,12 @@ function showMessage(text) {
   $("message").textContent = text;
   $("message").classList.remove("hidden");
 }
+
 function clearMessage() {
   $("message").classList.add("hidden");
 }
-function safeText(element, text) {
+
+function safeText(element,text) {
   element.textContent = text || "";
 }
 
@@ -123,20 +136,29 @@ async function checkAdmin(user) {
     console.error(error);
     return false;
   }
+
   return data?.role === "admin";
 }
 
 async function refreshAuth() {
   const {data} = await db.auth.getUser();
+
   currentUser = data.user || null;
   isAdmin = currentUser ? await checkAdmin(currentUser) : false;
 
   $("loginOpen").classList.toggle("hidden",!!currentUser);
   $("logoutBtn").classList.toggle("hidden",!currentUser);
   $("uploadPanel").classList.toggle("hidden",!isAdmin);
+  $("pendingPanel").classList.toggle("hidden",!isAdmin);
 
   if(currentUser && !isAdmin) {
     showMessage("This account does not have admin permission.");
+  }
+
+  if(isAdmin) {
+    await loadPendingVideos();
+  } else {
+    $("pendingList").replaceChildren();
   }
 }
 
@@ -176,16 +198,19 @@ function makeCard(video,url) {
   downloadBtn.className = "secondary";
   downloadBtn.style.width = "100%";
   downloadBtn.textContent = "Download";
-  download.appendChild(downloadBtn);
 
+  download.appendChild(downloadBtn);
   actions.appendChild(download);
+
   body.append(title,desc,date,actions);
   card.append(player,body);
+
   return card;
 }
 
 async function loadVideos() {
   $("videoGrid").replaceChildren();
+
   const loading = document.createElement("p");
   loading.className = "muted";
   loading.textContent = "Loading videos...";
@@ -199,7 +224,7 @@ async function loadVideos() {
 
   if(error) {
     $("videoGrid").replaceChildren();
-    showMessage("Could not load videos. Check database policies.");
+    showMessage("Could not load videos: " + error.message);
     console.error(error);
     return;
   }
@@ -224,34 +249,157 @@ async function renderVideos(videos) {
       .from("videos")
       .createSignedUrl(video.file_path,3600);
 
-    if(error || !data?.signedUrl) continue;
+    if(error || !data?.signedUrl) {
+      console.error("Video URL error:",error);
+      continue;
+    }
+
     $("videoGrid").appendChild(makeCard(video,data.signedUrl));
   }
 }
 
+async function loadPendingVideos() {
+  if(!isAdmin) return;
+
+  const list = $("pendingList");
+  list.replaceChildren();
+
+  const loading = document.createElement("p");
+  loading.className = "muted";
+  loading.textContent = "Loading pending videos...";
+  list.appendChild(loading);
+
+  const {data,error} = await db
+    .from("videos")
+    .select("*")
+    .eq("status","pending")
+    .order("created_at",{ascending:false});
+
+  list.replaceChildren();
+
+  if(error) {
+    const msg = document.createElement("p");
+    msg.className = "muted";
+    msg.textContent = "Could not load pending videos: " + error.message;
+    list.appendChild(msg);
+    console.error(error);
+    return;
+  }
+
+  if(!data || data.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "No pending videos. All caught up!";
+    list.appendChild(empty);
+    return;
+  }
+
+  for(const video of data) {
+    const item = document.createElement("div");
+    item.className = "pending-item";
+
+    const title = document.createElement("h3");
+    safeText(title,video.title);
+
+    const desc = document.createElement("p");
+    desc.className = "muted";
+    safeText(desc,video.description || "No description");
+
+    const date = document.createElement("p");
+    date.className = "muted";
+    safeText(date,"Uploaded: " + new Date(video.created_at).toLocaleString());
+
+    const size = document.createElement("p");
+    size.className = "muted";
+    safeText(size,"File size: " + (video.file_size_bytes / (1024*1024)).toFixed(2) + " MB");
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    const approveBtn = document.createElement("button");
+    approveBtn.textContent = "Approve";
+    approveBtn.onclick = () => updateVideoStatus(video.id,"published",approveBtn);
+
+    const rejectBtn = document.createElement("button");
+    rejectBtn.textContent = "Reject";
+    rejectBtn.className = "reject";
+    rejectBtn.onclick = () => updateVideoStatus(video.id,"rejected",rejectBtn);
+
+    actions.append(approveBtn,rejectBtn);
+    item.append(title,desc,date,size,actions);
+    list.appendChild(item);
+  }
+}
+
+async function updateVideoStatus(videoId,status,button) {
+  if(!isAdmin) {
+    showMessage("Admin permission required.");
+    return;
+  }
+
+  const action = status === "published" ? "approve" : "reject";
+
+  if(!confirm("Are you sure you want to " + action + " this video?")) {
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Please wait...";
+
+  const {error} = await db
+    .from("videos")
+    .update({status:status})
+    .eq("id",videoId);
+
+  if(error) {
+    button.disabled = false;
+    button.textContent = status === "published" ? "Approve" : "Reject";
+    showMessage("Could not update video: " + error.message);
+    return;
+  }
+
+  showMessage(status === "published" ? "Video approved successfully!" : "Video rejected successfully!");
+
+  await loadPendingVideos();
+  await loadVideos();
+}
+
 $("search").addEventListener("input",event => {
   const term = event.target.value.toLowerCase();
+
   renderVideos(allVideos.filter(v =>
     (v.title || "").toLowerCase().includes(term) ||
     (v.description || "").toLowerCase().includes(term)
   ));
 });
 
-$("loginOpen").onclick = () => $("loginPanel").classList.remove("hidden");
-$("closeLogin").onclick = () => $("loginPanel").classList.add("hidden");
+$("loginOpen").onclick = () => {
+  $("loginPanel").classList.remove("hidden");
+};
+
+$("closeLogin").onclick = () => {
+  $("loginPanel").classList.add("hidden");
+};
 
 $("loginForm").addEventListener("submit",async event => {
   event.preventDefault();
   clearMessage();
+
   const {error} = await db.auth.signInWithPassword({
     email:$("email").value.trim(),
     password:$("password").value
   });
-  if(error) return showMessage(error.message);
+
+  if(error) {
+    showMessage(error.message);
+    return;
+  }
 
   $("loginPanel").classList.add("hidden");
   $("loginForm").reset();
+
   await refreshAuth();
+
   showMessage(isAdmin ? "Admin login successful!" : "Logged in, but admin permission is missing.");
 });
 
@@ -266,16 +414,29 @@ $("uploadForm").addEventListener("submit",async event => {
   clearMessage();
 
   await refreshAuth();
-  if(!isAdmin) return showMessage("Admin login required.");
+
+  if(!isAdmin) {
+    showMessage("Admin login required.");
+    return;
+  }
 
   const file = $("videoFile").files[0];
   const title = $("title").value.trim();
   const description = $("description").value.trim();
 
-  if(!file) return showMessage("Please select a video.");
-  if(file.size > 50 * 1024 * 1024) return showMessage("Maximum file size is 50 MB.");
+  if(!file) {
+    showMessage("Please select a video.");
+    return;
+  }
+
+  if(file.size > 50 * 1024 * 1024) {
+    showMessage("Maximum file size is 50 MB.");
+    return;
+  }
+
   if(!["video/mp4","video/webm"].includes(file.type)) {
-    return showMessage("Only MP4 and WebM videos are allowed.");
+    showMessage("Only MP4 and WebM videos are allowed.");
+    return;
   }
 
   $("uploadBtn").disabled = true;
@@ -306,7 +467,11 @@ $("uploadForm").addEventListener("submit",async event => {
     }
 
     $("uploadForm").reset();
+
     showMessage("Upload complete! Video is pending admin approval.");
+
+    await loadPendingVideos();
+
   } catch(error) {
     showMessage("Upload failed: " + error.message);
   } finally {
