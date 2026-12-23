@@ -41,6 +41,20 @@ label{font-size:14px;color:#c5d6ca}
 .notice{padding:12px;border-radius:8px;background:#193624;color:#d5ffe2;margin:12px 0;white-space:pre-wrap}
 .like-btn{background:#173a27;color:white}
 .like-btn.liked{background:#c52d50;color:white}
+.community{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
+.community a{flex:1;min-width:145px;text-align:center;text-decoration:none;padding:15px;border-radius:10px;font-weight:bold;color:white}
+.whatsapp{background:#128c48}
+.telegram{background:#1679bd}
+.comments{border-top:1px solid #244331;margin-top:15px;padding-top:12px}
+.comments h4{margin:0 0 10px}
+.comment-list{max-height:220px;overflow-y:auto}
+.comment-item{background:#07140c;border:1px solid #244331;border-radius:8px;padding:10px;margin:8px 0;overflow-wrap:anywhere}
+.comment-head{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.comment-delete{background:#8c2525;color:white;padding:6px 9px;font-size:11px}
+.comment-text{margin:8px 0 3px;white-space:pre-wrap}
+.comment-date{font-size:11px;color:#8da494}
+.comment-form textarea{min-height:65px;resize:vertical;margin-bottom:5px}
+.comment-form button{width:100%}
 footer{text-align:center;color:#8da494;padding:30px;font-size:13px}
 @media(max-width:500px){
 .hero h1{font-size:24px}
@@ -67,13 +81,18 @@ header button{padding:10px;font-size:12px}
   <section class="hero">
     <h1>Watch. Share. Enjoy.</h1>
     <p>Welcome to BikuVideo — Your video sharing platform.</p>
+
+    <div class="community">
+      <a class="whatsapp" href="https://whatsapp.com/channel/0029Vb9WJy10bIdepohrYi1c" target="_blank" rel="noopener noreferrer">🟢 Join WhatsApp</a>
+      <a class="telegram" href="https://t.me/+92OoZ4J0V6tkMWZl" target="_blank" rel="noopener noreferrer">✈️ Join Telegram</a>
+    </div>
   </section>
 
   <input class="search" id="search" placeholder="Search videos...">
 
   <section id="accountPanel" class="panel hidden">
     <h2>User Login / Signup</h2>
-    <p class="muted">Create an account or login to like videos.</p>
+    <p class="muted">Create an account or login to like and comment on videos.</p>
 
     <form id="accountForm">
       <label>Email Address</label>
@@ -150,6 +169,7 @@ let isAdmin = false;
 let allVideos = [];
 let likeCounts = new Map();
 let myLikes = new Set();
+let commentsByVideo = new Map();
 let searchTerm = "";
 
 const $ = id => document.getElementById(id);
@@ -204,6 +224,7 @@ async function refreshAuth() {
   await loadLikeData();
 
   if(allVideos.length) {
+    await loadCommentsData();
     await renderVideos(getFilteredVideos());
   }
 }
@@ -236,11 +257,179 @@ async function loadLikeData() {
   }
 }
 
+/* LOAD COMMENTS */
+async function loadCommentsData() {
+  commentsByVideo = new Map();
+
+  const videoIds = allVideos.map(v => v.id);
+  if(!videoIds.length) return;
+
+  const {data,error} = await db
+    .from("video_comments")
+    .select("id,video_id,user_id,comment,created_at")
+    .in("video_id",videoIds)
+    .order("created_at",{ascending:true});
+
+  if(error) {
+    console.error("Comments loading error:",error);
+    return;
+  }
+
+  (data || []).forEach(item => {
+    if(!commentsByVideo.has(item.video_id)) {
+      commentsByVideo.set(item.video_id,[]);
+    }
+    commentsByVideo.get(item.video_id).push(item);
+  });
+}
+
 function getFilteredVideos() {
   return allVideos.filter(v =>
     (v.title || "").toLowerCase().includes(searchTerm) ||
     (v.description || "").toLowerCase().includes(searchTerm)
   );
+}
+
+/* COMMENT SECTION */
+function makeCommentsSection(video) {
+  const section = document.createElement("section");
+  section.className = "comments";
+
+  const heading = document.createElement("h4");
+  const comments = commentsByVideo.get(video.id) || [];
+  heading.textContent = "💬 Comments (" + comments.length + ")";
+  section.appendChild(heading);
+
+  const list = document.createElement("div");
+  list.className = "comment-list";
+
+  if(!comments.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "No comments yet. Be the first to comment!";
+    list.appendChild(empty);
+  }
+
+  comments.forEach(item => {
+    const box = document.createElement("div");
+    box.className = "comment-item";
+
+    const head = document.createElement("div");
+    head.className = "comment-head";
+
+    const author = document.createElement("strong");
+    author.textContent = currentUser && item.user_id === currentUser.id ? "You" : "BikuVideo User";
+    head.appendChild(author);
+
+    if(currentUser && item.user_id === currentUser.id) {
+      const del = document.createElement("button");
+      del.className = "comment-delete";
+      del.textContent = "Delete";
+      del.onclick = () => deleteComment(item.id,video.id,del);
+      head.appendChild(del);
+    }
+
+    const text = document.createElement("p");
+    text.className = "comment-text";
+    safeText(text,item.comment);
+
+    const date = document.createElement("div");
+    date.className = "comment-date";
+    date.textContent = new Date(item.created_at).toLocaleString();
+
+    box.append(head,text,date);
+    list.appendChild(box);
+  });
+
+  section.appendChild(list);
+
+  const form = document.createElement("form");
+  form.className = "comment-form";
+
+  const input = document.createElement("textarea");
+  input.placeholder = currentUser ? "Write your comment..." : "Login to write a comment";
+  input.maxLength = 1000;
+  input.required = true;
+  input.disabled = !currentUser;
+
+  const send = document.createElement("button");
+  send.type = "submit";
+  send.textContent = currentUser ? "Post Comment" : "Login to Comment";
+  send.disabled = !currentUser;
+
+  if(!currentUser) {
+    send.onclick = () => {
+      $("accountPanel").classList.remove("hidden");
+      $("accountPanel").scrollIntoView({behavior:"smooth"});
+      showMessage("Please login to comment.");
+    };
+    send.type = "button";
+  }
+
+  form.append(input,send);
+
+  form.addEventListener("submit",async event => {
+    event.preventDefault();
+
+    if(!currentUser) {
+      showMessage("Please login to comment.");
+      return;
+    }
+
+    const comment = input.value.trim();
+
+    if(!comment) {
+      showMessage("Please write a comment.");
+      return;
+    }
+
+    send.disabled = true;
+    send.textContent = "Posting...";
+
+    const {error} = await db.from("video_comments").insert({
+      video_id:video.id,
+      user_id:currentUser.id,
+      comment:comment
+    });
+
+    if(error) {
+      showMessage("Comment failed: " + error.message);
+      send.disabled = false;
+      send.textContent = "Post Comment";
+      return;
+    }
+
+    showMessage("Comment posted successfully!");
+    await loadCommentsData();
+    await renderVideos(getFilteredVideos());
+  });
+
+  section.appendChild(form);
+  return section;
+}
+
+async function deleteComment(commentId,videoId,button) {
+  if(!currentUser) return;
+
+  if(!confirm("Are you sure you want to delete this comment?")) return;
+
+  button.disabled = true;
+
+  const {error} = await db
+    .from("video_comments")
+    .delete()
+    .eq("id",commentId)
+    .eq("user_id",currentUser.id);
+
+  if(error) {
+    showMessage("Could not delete comment: " + error.message);
+    button.disabled = false;
+    return;
+  }
+
+  showMessage("Comment deleted successfully!");
+  await loadCommentsData();
+  await renderVideos(getFilteredVideos());
 }
 
 function makeCard(video,url) {
@@ -292,6 +481,7 @@ function makeCard(video,url) {
   actions.append(likeBtn,download);
 
   body.append(title,desc,date,actions);
+  body.appendChild(makeCommentsSection(video));
   card.append(player,body);
 
   return card;
@@ -321,6 +511,7 @@ async function loadVideos() {
   allVideos = data || [];
 
   await loadLikeData();
+  await loadCommentsData();
   await renderVideos(getFilteredVideos());
 }
 
@@ -475,243 +666,4 @@ async function updateVideoStatus(videoId,status,button) {
     return;
   }
 
-  button.disabled = true;
-  button.textContent = "Please wait...";
-
-  const {error} = await db
-    .from("videos")
-    .update({status:status})
-    .eq("id",videoId);
-
-  if(error) {
-    button.disabled = false;
-    button.textContent = status === "published" ? "Approve" : "Reject";
-    showMessage("Could not update video: " + error.message);
-    return;
-  }
-
-  showMessage(status === "published" ? "Video approved successfully!" : "Video rejected successfully!");
-
-  await loadPendingVideos();
-  await loadVideos();
-}
-
-/* USER LOGIN */
-$("accountOpen").onclick = () => {
-  $("accountPanel").classList.remove("hidden");
-  $("loginPanel").classList.add("hidden");
-};
-
-$("closeAccount").onclick = () => {
-  $("accountPanel").classList.add("hidden");
-};
-
-$("accountForm").addEventListener("submit",async event => {
-  event.preventDefault();
-  clearMessage();
-
-  const email = $("userEmail").value.trim();
-  const password = $("userPassword").value;
-
-  $("userLoginBtn").disabled = true;
-  $("signupBtn").disabled = true;
-
-  const {error} = await db.auth.signInWithPassword({email,password});
-
-  $("userLoginBtn").disabled = false;
-  $("signupBtn").disabled = false;
-
-  if(error) {
-    showMessage("Login failed: " + error.message);
-    return;
-  }
-
-  $("accountPanel").classList.add("hidden");
-  $("accountForm").reset();
-
-  await refreshAuth();
-  showMessage("Login successful! Welcome to BikuVideo.");
-});
-
-/* USER SIGNUP */
-$("signupBtn").onclick = async () => {
-  clearMessage();
-
-  const email = $("userEmail").value.trim();
-  const password = $("userPassword").value;
-
-  if(!email || !password) {
-    showMessage("Please enter your email and password.");
-    return;
-  }
-
-  if(password.length < 6) {
-    showMessage("Password must be at least 6 characters.");
-    return;
-  }
-
-  $("signupBtn").disabled = true;
-  $("signupBtn").textContent = "Creating account...";
-
-  const {data,error} = await db.auth.signUp({
-    email,
-    password
-  });
-
-  $("signupBtn").disabled = false;
-  $("signupBtn").textContent = "Create Account";
-
-  if(error) {
-    showMessage("Signup failed: " + error.message);
-    return;
-  }
-
-  $("accountForm").reset();
-
-  if(data.session) {
-    $("accountPanel").classList.add("hidden");
-    await refreshAuth();
-    showMessage("Account created successfully! You are logged in.");
-  } else {
-    showMessage("Account created! Please check your email and verify your account, then login.");
-  }
-};
-
-/* ADMIN LOGIN */
-$("loginOpen").onclick = () => {
-  $("loginPanel").classList.remove("hidden");
-  $("accountPanel").classList.add("hidden");
-};
-
-$("closeLogin").onclick = () => {
-  $("loginPanel").classList.add("hidden");
-};
-
-$("loginForm").addEventListener("submit",async event => {
-  event.preventDefault();
-  clearMessage();
-
-  const {error} = await db.auth.signInWithPassword({
-    email:$("email").value.trim(),
-    password:$("password").value
-  });
-
-  if(error) {
-    showMessage("Login failed: " + error.message);
-    return;
-  }
-
-  $("loginPanel").classList.add("hidden");
-  $("loginForm").reset();
-
-  await refreshAuth();
-
-  showMessage(isAdmin ? "Admin login successful!" : "This account does not have admin permission.");
-});
-
-/* LOGOUT */
-$("logoutBtn").onclick = async () => {
-  const {error} = await db.auth.signOut();
-
-  if(error) {
-    showMessage("Logout failed: " + error.message);
-    return;
-  }
-
-  await refreshAuth();
-  showMessage("Logged out successfully.");
-};
-
-/* SEARCH */
-$("search").addEventListener("input",event => {
-  searchTerm = event.target.value.toLowerCase().trim();
-  renderVideos(getFilteredVideos());
-});
-
-/* ADMIN VIDEO UPLOAD */
-$("uploadForm").addEventListener("submit",async event => {
-  event.preventDefault();
-  clearMessage();
-
-  await refreshAuth();
-
-  if(!isAdmin) {
-    showMessage("Admin login required.");
-    return;
-  }
-
-  const file = $("videoFile").files[0];
-  const title = $("title").value.trim();
-  const description = $("description").value.trim();
-
-  if(!file) {
-    showMessage("Please select a video.");
-    return;
-  }
-
-  if(file.size > 50 * 1024 * 1024) {
-    showMessage("Maximum file size is 50 MB.");
-    return;
-  }
-
-  if(!["video/mp4","video/webm"].includes(file.type)) {
-    showMessage("Only MP4 and WebM videos are allowed.");
-    return;
-  }
-
-  $("uploadBtn").disabled = true;
-  $("uploadBtn").textContent = "Uploading...";
-
-  try {
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-    const path = currentUser.id + "/" + crypto.randomUUID() + "-" + safeName;
-
-    const {error:uploadError} = await db.storage
-      .from("videos")
-      .upload(path,file,{contentType:file.type,upsert:false});
-
-    if(uploadError) throw uploadError;
-
-    const {error:insertError} = await db.from("videos").insert({
-      title,
-      description,
-      file_path:path,
-      file_size_bytes:file.size,
-      mime_type:file.type,
-      status:"pending"
-    });
-
-    if(insertError) {
-      await db.storage.from("videos").remove([path]);
-      throw insertError;
-    }
-
-    $("uploadForm").reset();
-    showMessage("Upload complete! Video is pending admin approval.");
-
-    await loadPendingVideos();
-
-  } catch(error) {
-    showMessage("Upload failed: " + error.message);
-  } finally {
-    $("uploadBtn").disabled = false;
-    $("uploadBtn").textContent = "Upload Video";
-  }
-});
-
-/* AUTH STATE */
-db.auth.onAuthStateChange(() => {
-  setTimeout(async () => {
-    await refreshAuth();
-  },0);
-});
-
-/* START WEBSITE */
-(async function start() {
-  await refreshAuth();
-  await loadVideos();
-})();
-</script>
-
-</body>
-</html>
+  button.
