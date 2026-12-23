@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#06120c">
+<title>BikuVideo - Watch & Share Videos</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#06120c;color:white;font-family:Arial,sans-serif}
+header{background:#020805;padding:16px 5%;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5;border-bottom:1px solid #173a26}
+.logo{font-size:26px;font-weight:bold;color:white}
+.logo span{color:#20d66b}
+button{border:0;border-radius:9px;padding:12px 18px;background:#19c866;color:#001b0b;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+.secondary{background:#173a27;color:white}
+.container{max-width:1050px;margin:auto;padding:22px 16px}
+.hero{padding:28px 20px;background:linear-gradient(120deg,#103b24,#06120c);border:1px solid #205b36;border-radius:18px}
+.hero h1{font-size:30px;margin:0 0 10px}
+.hero p{color:#b7c9bd}
+.search{width:100%;padding:15px;background:#102319;border:1px solid #31523d;color:white;border-radius:10px;margin:20px 0;font-size:16px}
+h2{font-size:21px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.card{background:#102017;border:1px solid #244331;border-radius:13px;overflow:hidden}
+.card video{width:100%;aspect-ratio:16/9;background:#000;display:block}
+.card-body{padding:13px}
+.card h3{margin:0 0 10px;overflow-wrap:anywhere}
+.muted{color:#9db2a3;font-size:13px}
+.actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.actions button{flex:1}
+.panel{background:#102017;border:1px solid #31523d;border-radius:14px;padding:18px;margin:22px 0}
+input,textarea{width:100%;padding:13px;margin:8px 0 14px;border:1px solid #365441;border-radius:8px;background:#07140c;color:white;font-size:15px}
+label{font-size:14px;color:#c5d6ca}
+.hidden{display:none!important}
+.notice{padding:12px;border-radius:8px;background:#193624;color:#d5ffe2;margin:12px 0;white-space:pre-wrap}
+footer{text-align:center;color:#8da494;padding:30px;font-size:13px}
+@media(max-width:500px){.hero h1{font-size:24px}.logo{font-size:23px}header{padding:14px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Biku<span>Video</span></div>
+  <button class="secondary" id="loginOpen">Admin Login</button>
+  <button class="secondary hidden" id="logoutBtn">Logout</button>
+</header>
+
+<main class="container">
+  <section class="hero">
+    <h1>Watch. Share. Enjoy.</h1>
+    <p>Welcome to BikuVideo — Your video sharing platform.</p>
+  </section>
+
+  <input class="search" id="search" placeholder="Search videos...">
+
+  <section id="loginPanel" class="panel hidden">
+    <h2>Admin Login</h2>
+    <form id="loginForm">
+      <label>Email</label>
+      <input id="email" type="email" required placeholder="Admin email">
+      <label>Password</label>
+      <input id="password" type="password" required placeholder="Password">
+      <button type="submit">Login</button>
+      <button type="button" class="secondary" id="closeLogin">Close</button>
+    </form>
+  </section>
+
+  <section id="uploadPanel" class="panel hidden">
+    <h2>Admin Video Upload</h2>
+    <form id="uploadForm">
+      <label>Video Title</label>
+      <input id="title" required maxlength="150" placeholder="Enter video title">
+      <label>Description</label>
+      <textarea id="description" rows="3" placeholder="Video description"></textarea>
+      <label>Select MP4 or WebM video (Max 50 MB)</label>
+      <input id="videoFile" type="file" accept="video/mp4,video/webm" required>
+      <button type="submit" id="uploadBtn">Upload Video</button>
+    </form>
+    <p class="muted">Uploaded videos will be saved as pending until approval.</p>
+  </section>
+
+  <div id="message" class="notice hidden"></div>
+
+  <h2>Latest Videos</h2>
+  <div id="videoGrid" class="grid">
+    <p class="muted">Loading videos...</p>
+  </div>
+</main>
+
+<footer>© 2026 BikuVideo. Share videos responsibly.</footer>
+
+<script>
+const SUPABASE_URL = "https://dyuovjrmxglslcdxrwdw.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_BTceCr17-BfcA4LWzh1Ljg_BWTDQvHq";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+let currentUser = null;
+let isAdmin = false;
+let allVideos = [];
+
+const $ = id => document.getElementById(id);
+
+function showMessage(text) {
+  $("message").textContent = text;
+  $("message").classList.remove("hidden");
+}
+function clearMessage() {
+  $("message").classList.add("hidden");
+}
+function safeText(element, text) {
+  element.textContent = text || "";
+}
+
+async function checkAdmin(user) {
+  const {data,error} = await db
+    .from("user_roles")
+    .select("role")
+    .eq("user_id",user.id)
+    .maybeSingle();
+
+  if(error) {
+    console.error(error);
+    return false;
+  }
+  return data?.role === "admin";
+}
+
+async function refreshAuth() {
+  const {data} = await db.auth.getUser();
+  currentUser = data.user || null;
+  isAdmin = currentUser ? await checkAdmin(currentUser) : false;
+
+  $("loginOpen").classList.toggle("hidden",!!currentUser);
+  $("logoutBtn").classList.toggle("hidden",!currentUser);
+  $("uploadPanel").classList.toggle("hidden",!isAdmin);
+
+  if(currentUser && !isAdmin) {
+    showMessage("This account does not have admin permission.");
+  }
+}
+
+function makeCard(video,url) {
+  const card = document.createElement("article");
+  card.className = "card";
+
+  const player = document.createElement("video");
+  player.controls = true;
+  player.preload = "metadata";
+  player.src = url;
+
+  const body = document.createElement("div");
+  body.className = "card-body";
+
+  const title = document.createElement("h3");
+  safeText(title,video.title);
+
+  const desc = document.createElement("p");
+  desc.className = "muted";
+  safeText(desc,video.description);
+
+  const date = document.createElement("p");
+  date.className = "muted";
+  safeText(date,new Date(video.created_at).toLocaleDateString());
+
+  const actions = document.createElement("div");
+  actions.className = "actions";
+
+  const download = document.createElement("a");
+  download.href = url;
+  download.download = video.title + ".mp4";
+  download.style.flex = "1";
+  download.style.textDecoration = "none";
+
+  const downloadBtn = document.createElement("button");
+  downloadBtn.className = "secondary";
+  downloadBtn.style.width = "100%";
+  downloadBtn.textContent = "Download";
+  download.appendChild(downloadBtn);
+
+  actions.appendChild(download);
+  body.append(title,desc,date,actions);
+  card.append(player,body);
+  return card;
+}
+
+async function loadVideos() {
+  $("videoGrid").replaceChildren();
+  const loading = document.createElement("p");
+  loading.className = "muted";
+  loading.textContent = "Loading videos...";
+  $("videoGrid").appendChild(loading);
+
+  const {data,error} = await db
+    .from("videos")
+    .select("*")
+    .eq("status","published")
+    .order("created_at",{ascending:false});
+
+  if(error) {
+    $("videoGrid").replaceChildren();
+    showMessage("Could not load videos. Check database policies.");
+    console.error(error);
+    return;
+  }
+
+  allVideos = data || [];
+  await renderVideos(allVideos);
+}
+
+async function renderVideos(videos) {
+  $("videoGrid").replaceChildren();
+
+  if(!videos.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "No published videos yet. Check back soon!";
+    $("videoGrid").appendChild(empty);
+    return;
+  }
+
+  for(const video of videos) {
+    const {data,error} = await db.storage
+      .from("videos")
+      .createSignedUrl(video.file_path,3600);
+
+    if(error || !data?.signedUrl) continue;
+    $("videoGrid").appendChild(makeCard(video,data.signedUrl));
+  }
+}
+
+$("search").addEventListener("input",event => {
+  const term = event.target.value.toLowerCase();
+  renderVideos(allVideos.filter(v =>
+    (v.title || "").toLowerCase().includes(term) ||
+    (v.description || "").toLowerCase().includes(term)
+  ));
+});
+
+$("loginOpen").onclick = () => $("loginPanel").classList.remove("hidden");
+$("closeLogin").onclick = () => $("loginPanel").classList.add("hidden");
+
+$("loginForm").addEventListener("submit",async event => {
+  event.preventDefault();
+  clearMessage();
+  const {error} = await db.auth.signInWithPassword({
+    email:$("email").value.trim(),
+    password:$("password").value
+  });
+  if(error) return showMessage(error.message);
+
+  $("loginPanel").classList.add("hidden");
+  $("loginForm").reset();
+  await refreshAuth();
+  showMessage(isAdmin ? "Admin login successful!" : "Logged in, but admin permission is missing.");
+});
+
+$("logoutBtn").onclick = async () => {
+  await db.auth.signOut();
+  await refreshAuth();
+  showMessage("Logged out.");
+};
+
+$("uploadForm").addEventListener("submit",async event => {
+  event.preventDefault();
+  clearMessage();
+
+  await refreshAuth();
+  if(!isAdmin) return showMessage("Admin login required.");
+
+  const file = $("videoFile").files[0];
+  const title = $("title").value.trim();
+  const description = $("description").value.trim();
+
+  if(!file) return showMessage("Please select a video.");
+  if(file.size > 50 * 1024 * 1024) return showMessage("Maximum file size is 50 MB.");
+  if(!["video/mp4","video/webm"].includes(file.type)) {
+    return showMessage("Only MP4 and WebM videos are allowed.");
+  }
+
+  $("uploadBtn").disabled = true;
+  $("uploadBtn").textContent = "Uploading...";
+
+  try {
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+    const path = currentUser.id + "/" + crypto.randomUUID() + "-" + safeName;
+
+    const {error:uploadError} = await db.storage
+      .from("videos")
+      .upload(path,file,{contentType:file.type,upsert:false});
+
+    if(uploadError) throw uploadError;
+
+    const {error:insertError} = await db.from("videos").insert({
+      title,
+      description,
+      file_path:path,
+      file_size_bytes:file.size,
+      mime_type:file.type,
+      status:"pending"
+    });
+
+    if(insertError) {
+      await db.storage.from("videos").remove([path]);
+      throw insertError;
+    }
+
+    $("uploadForm").reset();
+    showMessage("Upload complete! Video is pending admin approval.");
+  } catch(error) {
+    showMessage("Upload failed: " + error.message);
+  } finally {
+    $("uploadBtn").disabled = false;
+    $("uploadBtn").textContent = "Upload Video";
+  }
+});
+
+db.auth.onAuthStateChange(() => {
+  setTimeout(async () => {
+    await refreshAuth();
+  },0);
+});
+
+(async function start() {
+  await refreshAuth();
+  await loadVideos();
+})();
+</script>
+</body>
+</html>
