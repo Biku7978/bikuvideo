@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -69,9 +70,9 @@ header button{padding:10px;font-size:12px}
 <header>
   <div class="logo">Biku<span>Video</span></div>
   <div>
-    <button class="secondary" id="accountOpen">User Login / Signup</button>
-    <button class="secondary" id="loginOpen">Admin Login</button>
-    <button class="secondary hidden" id="logoutBtn">Logout</button>
+    <button class="secondary" id="accountOpen" type="button">User Login / Signup</button>
+    <button class="secondary" id="loginOpen" type="button">Admin Login</button>
+    <button class="secondary hidden" id="logoutBtn" type="button">Logout</button>
   </div>
 </header>
 
@@ -97,7 +98,7 @@ header button{padding:10px;font-size:12px}
     <label>Password</label>
     <input id="userPassword" type="password" required minlength="6" placeholder="Minimum 6 characters">
     <div class="actions">
-      <button type="submit">Login</button>
+      <button type="submit" id="userLoginBtn">Login</button>
       <button type="button" id="signupBtn">Create Account</button>
     </div>
     <button type="button" class="secondary" id="closeAccount" style="margin-top:10px">Close</button>
@@ -111,7 +112,7 @@ header button{padding:10px;font-size:12px}
     <input id="email" type="email" required placeholder="Admin email">
     <label>Password</label>
     <input id="password" type="password" required placeholder="Password">
-    <button type="submit">Login</button>
+    <button type="submit" id="adminLoginBtn">Login</button>
     <button type="button" class="secondary" id="closeLogin">Close</button>
   </form>
 </section>
@@ -172,6 +173,18 @@ function safeText(element,text) {
   element.textContent = text || "";
 }
 
+function openAccount() {
+  $("loginPanel").classList.add("hidden");
+  $("accountPanel").classList.remove("hidden");
+  $("accountPanel").scrollIntoView({behavior:"smooth"});
+}
+
+function openAdminLogin() {
+  $("accountPanel").classList.add("hidden");
+  $("loginPanel").classList.remove("hidden");
+  $("loginPanel").scrollIntoView({behavior:"smooth"});
+}
+
 async function checkAdmin(user) {
   const {data,error} = await db.from("user_roles")
     .select("role")
@@ -179,15 +192,18 @@ async function checkAdmin(user) {
     .maybeSingle();
 
   if(error) {
-    console.error(error);
+    console.error("Admin check error:",error);
     return false;
   }
   return data?.role === "admin";
 }
 
 async function refreshAuth() {
-  const {data} = await db.auth.getUser();
-  currentUser = data.user || null;
+  const {data,error} = await db.auth.getUser();
+
+  if(error) console.error(error);
+
+  currentUser = data?.user || null;
   isAdmin = currentUser ? await checkAdmin(currentUser) : false;
 
   $("accountOpen").classList.toggle("hidden",!!currentUser);
@@ -195,6 +211,9 @@ async function refreshAuth() {
   $("logoutBtn").classList.toggle("hidden",!currentUser);
   $("uploadPanel").classList.toggle("hidden",!isAdmin);
   $("pendingPanel").classList.toggle("hidden",!isAdmin);
+
+  $("accountPanel").classList.add("hidden");
+  $("loginPanel").classList.add("hidden");
 
   if(isAdmin) await loadPendingVideos();
 
@@ -291,6 +310,7 @@ function makeCommentsSection(video) {
     if(currentUser && item.user_id === currentUser.id) {
       const del = document.createElement("button");
       del.className = "comment-delete";
+      del.type = "button";
       del.textContent = "Delete";
       del.onclick = () => deleteComment(item.id);
       head.appendChild(del);
@@ -325,8 +345,7 @@ function makeCommentsSection(video) {
 
   if(!currentUser) {
     send.onclick = () => {
-      $("accountPanel").classList.remove("hidden");
-      $("accountPanel").scrollIntoView({behavior:"smooth"});
+      openAccount();
       showMessage("Please login to comment.");
     };
   }
@@ -438,6 +457,7 @@ function makeCard(video,url) {
   actions.className = "actions";
 
   const likeBtn = document.createElement("button");
+  likeBtn.type = "button";
   const liked = myLikes.has(video.id);
   const count = likeCounts.get(video.id) || 0;
   likeBtn.className = liked ? "like-btn liked" : "like-btn";
@@ -451,6 +471,7 @@ function makeCard(video,url) {
   download.style.textDecoration = "none";
 
   const downloadBtn = document.createElement("button");
+  downloadBtn.type = "button";
   downloadBtn.className = "secondary";
   downloadBtn.style.width = "100%";
   downloadBtn.textContent = "Download";
@@ -516,9 +537,8 @@ async function renderVideos(videos) {
 
 async function toggleLike(videoId,button) {
   if(!currentUser) {
-    $("accountPanel").classList.remove("hidden");
+    openAccount();
     showMessage("Please login or create an account to like videos.");
-    $("accountPanel").scrollIntoView({behavior:"smooth"});
     return;
   }
 
@@ -603,36 +623,18 @@ async function loadPendingVideos() {
 
     const size = document.createElement("p");
     size.className = "muted";
-    safeText(size,"File size: " + (video.file_size_bytes / (1024*1024)).toFixed(2) + " MB");
+    safeText(size,"File size: " + (Number(video.file_size_bytes || 0) / (1024*1024)).toFixed(2) + " MB");
 
     const actions = document.createElement("div");
     actions.className = "actions";
 
     const approveBtn = document.createElement("button");
+    approveBtn.type = "button";
     approveBtn.textContent = "Approve";
     approveBtn.onclick = () => updateVideoStatus(video.id,"published",approveBtn);
 
     const rejectBtn = document.createElement("button");
+    rejectBtn.type = "button";
     rejectBtn.textContent = "Reject";
     rejectBtn.className = "reject";
-    rejectBtn.onclick = () => updateVideoStatus(video.id,"rejected",rejectBtn);
-
-    actions.append(approveBtn,rejectBtn);
-    item.append(title,desc,date,size,actions);
-    list.appendChild(item);
-  }
-}
-
-async function updateVideoStatus(videoId,status,button) {
-  if(!isAdmin) return showMessage("Admin permission required.");
-
-  const action = status === "published" ? "approve" : "reject";
-  if(!confirm("Are you sure you want to " + action + " this video?")) return;
-
-  button.disabled = true;
-
-  const {error} = await db.from("videos")
-    .update({status})
-    .eq("id",videoId);
-
-  if(er
+    rejectBtn.onclick = () => 
