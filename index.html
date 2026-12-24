@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -78,81 +77,70 @@ header button{padding:10px;font-size:12px}
 
 <main class="container">
 
-  <section class="hero">
-    <h1>Watch. Share. Enjoy.</h1>
-    <p>Welcome to BikuVideo — Your video sharing platform.</p>
-
-    <div class="community">
-      <a class="whatsapp" href="https://whatsapp.com/channel/0029Vb9WJy10bIdepohrYi1c" target="_blank" rel="noopener noreferrer">🟢 Join WhatsApp</a>
-      <a class="telegram" href="https://t.me/+92OoZ4J0V6tkMWZl" target="_blank" rel="noopener noreferrer">✈️ Join Telegram</a>
-    </div>
-  </section>
-
-  <input class="search" id="search" placeholder="Search videos...">
-
-  <section id="accountPanel" class="panel hidden">
-    <h2>User Login / Signup</h2>
-    <p class="muted">Create an account or login to like and comment on videos.</p>
-
-    <form id="accountForm">
-      <label>Email Address</label>
-      <input id="userEmail" type="email" required placeholder="Enter your email">
-
-      <label>Password</label>
-      <input id="userPassword" type="password" required minlength="6" placeholder="Minimum 6 characters">
-
-      <div class="actions">
-        <button type="submit" id="userLoginBtn">Login</button>
-        <button type="button" id="signupBtn">Create Account</button>
-      </div>
-      <button type="button" class="secondary" id="closeAccount" style="margin-top:10px">Close</button>
-    </form>
-  </section>
-
-  <section id="loginPanel" class="panel hidden">
-    <h2>Admin Login</h2>
-    <form id="loginForm">
-      <label>Email</label>
-      <input id="email" type="email" required placeholder="Admin email">
-
-      <label>Password</label>
-      <input id="password" type="password" required placeholder="Password">
-
-      <button type="submit">Login</button>
-      <button type="button" class="secondary" id="closeLogin">Close</button>
-    </form>
-  </section>
-
-  <section id="uploadPanel" class="panel hidden">
-    <h2>Admin Video Upload</h2>
-    <form id="uploadForm">
-      <label>Video Title</label>
-      <input id="title" required maxlength="150" placeholder="Enter video title">
-
-      <label>Description</label>
-      <textarea id="description" rows="3" placeholder="Video description"></textarea>
-
-      <label>Select MP4 or WebM video (Max 50 MB)</label>
-      <input id="videoFile" type="file" accept="video/mp4,video/webm" required>
-
-      <button type="submit" id="uploadBtn">Upload Video</button>
-    </form>
-    <p class="muted">Uploaded videos will be saved as pending until approval.</p>
-  </section>
-
-  <section id="pendingPanel" class="panel hidden">
-    <h2>Pending Videos - Admin Approval</h2>
-    <div id="pendingList">
-      <p class="muted">Loading pending videos...</p>
-    </div>
-  </section>
-
-  <div id="message" class="notice hidden"></div>
-
-  <h2>Latest Videos</h2>
-  <div id="videoGrid" class="grid">
-    <p class="muted">Loading videos...</p>
+<section class="hero">
+  <h1>Watch. Share. Enjoy.</h1>
+  <p>Welcome to BikuVideo — Your video sharing platform.</p>
+  <div class="community">
+    <a class="whatsapp" href="https://whatsapp.com/channel/0029Vb9WJy10bIdepohrYi1c" target="_blank" rel="noopener noreferrer">🟢 Join WhatsApp</a>
+    <a class="telegram" href="https://t.me/+92OoZ4J0V6tkMWZl" target="_blank" rel="noopener noreferrer">✈️ Join Telegram</a>
   </div>
+</section>
+
+<input class="search" id="search" placeholder="Search videos...">
+
+<section id="accountPanel" class="panel hidden">
+  <h2>User Login / Signup</h2>
+  <p class="muted">Login to like and comment on videos.</p>
+  <form id="accountForm">
+    <label>Email Address</label>
+    <input id="userEmail" type="email" required placeholder="Enter your email">
+    <label>Password</label>
+    <input id="userPassword" type="password" required minlength="6" placeholder="Minimum 6 characters">
+    <div class="actions">
+      <button type="submit">Login</button>
+      <button type="button" id="signupBtn">Create Account</button>
+    </div>
+    <button type="button" class="secondary" id="closeAccount" style="margin-top:10px">Close</button>
+  </form>
+</section>
+
+<section id="loginPanel" class="panel hidden">
+  <h2>Admin Login</h2>
+  <form id="loginForm">
+    <label>Email</label>
+    <input id="email" type="email" required placeholder="Admin email">
+    <label>Password</label>
+    <input id="password" type="password" required placeholder="Password">
+    <button type="submit">Login</button>
+    <button type="button" class="secondary" id="closeLogin">Close</button>
+  </form>
+</section>
+
+<section id="uploadPanel" class="panel hidden">
+  <h2>Admin Video Upload</h2>
+  <form id="uploadForm">
+    <label>Video Title</label>
+    <input id="title" required maxlength="150" placeholder="Enter video title">
+    <label>Description</label>
+    <textarea id="description" rows="3" placeholder="Video description"></textarea>
+    <label>Select MP4 or WebM video (Max 50 MB)</label>
+    <input id="videoFile" type="file" accept="video/mp4,video/webm" required>
+    <button type="submit" id="uploadBtn">Upload Video</button>
+  </form>
+  <p class="muted">Uploaded videos will be saved as pending until approval.</p>
+</section>
+
+<section id="pendingPanel" class="panel hidden">
+  <h2>Pending Videos - Admin Approval</h2>
+  <div id="pendingList"></div>
+</section>
+
+<div id="message" class="notice hidden"></div>
+
+<h2>Latest Videos</h2>
+<div id="videoGrid" class="grid">
+  <p class="muted">Loading videos...</p>
+</div>
 
 </main>
 
@@ -162,7 +150,7 @@ header button{padding:10px;font-size:12px}
 const SUPABASE_URL = "https://dyuovjrmxglslcdxrwdw.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_BTceCr17-BfcA4LWzh1Ljg_BWTDQvHq";
 
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 
 let currentUser = null;
 let isAdmin = false;
@@ -171,6 +159,7 @@ let likeCounts = new Map();
 let myLikes = new Set();
 let commentsByVideo = new Map();
 let searchTerm = "";
+let viewedVideos = new Set();
 
 const $ = id => document.getElementById(id);
 
@@ -179,47 +168,35 @@ function showMessage(text) {
   $("message").classList.remove("hidden");
 }
 
-function clearMessage() {
-  $("message").classList.add("hidden");
-}
-
 function safeText(element,text) {
   element.textContent = text || "";
 }
 
 async function checkAdmin(user) {
-  const {data,error} = await db
-    .from("user_roles")
+  const {data,error} = await db.from("user_roles")
     .select("role")
     .eq("user_id",user.id)
     .maybeSingle();
 
   if(error) {
-    console.error("Admin check:",error);
+    console.error(error);
     return false;
   }
-
   return data?.role === "admin";
 }
 
 async function refreshAuth() {
   const {data} = await db.auth.getUser();
-
   currentUser = data.user || null;
   isAdmin = currentUser ? await checkAdmin(currentUser) : false;
 
   $("accountOpen").classList.toggle("hidden",!!currentUser);
   $("loginOpen").classList.toggle("hidden",!!currentUser);
   $("logoutBtn").classList.toggle("hidden",!currentUser);
-
   $("uploadPanel").classList.toggle("hidden",!isAdmin);
   $("pendingPanel").classList.toggle("hidden",!isAdmin);
 
-  if(isAdmin) {
-    await loadPendingVideos();
-  } else {
-    $("pendingList").replaceChildren();
-  }
+  if(isAdmin) await loadPendingVideos();
 
   await loadLikeData();
 
@@ -235,50 +212,40 @@ async function loadLikeData() {
 
   const {data,error} = await db.rpc("get_video_like_counts");
 
-  if(error) {
-    console.error("Like count error:",error);
-  } else {
-    (data || []).forEach(item => {
-      likeCounts.set(item.video_id,Number(item.like_count));
-    });
-  }
+  if(error) console.error("Like count error:",error);
+  else (data || []).forEach(item =>
+    likeCounts.set(item.video_id,Number(item.like_count))
+  );
 
   if(currentUser) {
-    const {data:userLikes,error:userLikeError} = await db
+    const {data:userLikes,error:userError} = await db
       .from("video_likes")
       .select("video_id")
       .eq("user_id",currentUser.id);
 
-    if(userLikeError) {
-      console.error("User likes error:",userLikeError);
-    } else {
-      (userLikes || []).forEach(item => myLikes.add(item.video_id));
-    }
+    if(userError) console.error(userError);
+    else (userLikes || []).forEach(item => myLikes.add(item.video_id));
   }
 }
 
-/* LOAD COMMENTS */
 async function loadCommentsData() {
   commentsByVideo = new Map();
+  const ids = allVideos.map(v => v.id);
+  if(!ids.length) return;
 
-  const videoIds = allVideos.map(v => v.id);
-  if(!videoIds.length) return;
-
-  const {data,error} = await db
-    .from("video_comments")
+  const {data,error} = await db.from("video_comments")
     .select("id,video_id,user_id,comment,created_at")
-    .in("video_id",videoIds)
+    .in("video_id",ids)
     .order("created_at",{ascending:true});
 
   if(error) {
-    console.error("Comments loading error:",error);
+    console.error("Comments error:",error);
     return;
   }
 
   (data || []).forEach(item => {
-    if(!commentsByVideo.has(item.video_id)) {
+    if(!commentsByVideo.has(item.video_id))
       commentsByVideo.set(item.video_id,[]);
-    }
     commentsByVideo.get(item.video_id).push(item);
   });
 }
@@ -290,13 +257,12 @@ function getFilteredVideos() {
   );
 }
 
-/* COMMENT SECTION */
 function makeCommentsSection(video) {
   const section = document.createElement("section");
   section.className = "comments";
 
-  const heading = document.createElement("h4");
   const comments = commentsByVideo.get(video.id) || [];
+  const heading = document.createElement("h4");
   heading.textContent = "💬 Comments (" + comments.length + ")";
   section.appendChild(heading);
 
@@ -318,14 +284,15 @@ function makeCommentsSection(video) {
     head.className = "comment-head";
 
     const author = document.createElement("strong");
-    author.textContent = currentUser && item.user_id === currentUser.id ? "You" : "BikuVideo User";
+    author.textContent = currentUser && item.user_id === currentUser.id
+      ? "You" : "BikuVideo User";
     head.appendChild(author);
 
     if(currentUser && item.user_id === currentUser.id) {
       const del = document.createElement("button");
       del.className = "comment-delete";
       del.textContent = "Delete";
-      del.onclick = () => deleteComment(item.id,video.id,del);
+      del.onclick = () => deleteComment(item.id);
       head.appendChild(del);
     }
 
@@ -353,9 +320,8 @@ function makeCommentsSection(video) {
   input.disabled = !currentUser;
 
   const send = document.createElement("button");
-  send.type = "submit";
+  send.type = currentUser ? "submit" : "button";
   send.textContent = currentUser ? "Post Comment" : "Login to Comment";
-  send.disabled = !currentUser;
 
   if(!currentUser) {
     send.onclick = () => {
@@ -363,25 +329,16 @@ function makeCommentsSection(video) {
       $("accountPanel").scrollIntoView({behavior:"smooth"});
       showMessage("Please login to comment.");
     };
-    send.type = "button";
   }
 
   form.append(input,send);
 
   form.addEventListener("submit",async event => {
     event.preventDefault();
-
-    if(!currentUser) {
-      showMessage("Please login to comment.");
-      return;
-    }
+    if(!currentUser) return;
 
     const comment = input.value.trim();
-
-    if(!comment) {
-      showMessage("Please write a comment.");
-      return;
-    }
+    if(!comment) return showMessage("Please write a comment.");
 
     send.disabled = true;
     send.textContent = "Posting...";
@@ -389,7 +346,7 @@ function makeCommentsSection(video) {
     const {error} = await db.from("video_comments").insert({
       video_id:video.id,
       user_id:currentUser.id,
-      comment:comment
+      comment
     });
 
     if(error) {
@@ -408,28 +365,41 @@ function makeCommentsSection(video) {
   return section;
 }
 
-async function deleteComment(commentId,videoId,button) {
+async function deleteComment(commentId) {
   if(!currentUser) return;
-
   if(!confirm("Are you sure you want to delete this comment?")) return;
 
-  button.disabled = true;
-
-  const {error} = await db
-    .from("video_comments")
+  const {error} = await db.from("video_comments")
     .delete()
     .eq("id",commentId)
     .eq("user_id",currentUser.id);
 
-  if(error) {
-    showMessage("Could not delete comment: " + error.message);
-    button.disabled = false;
-    return;
-  }
+  if(error) return showMessage("Delete failed: " + error.message);
 
   showMessage("Comment deleted successfully!");
   await loadCommentsData();
   await renderVideos(getFilteredVideos());
+}
+
+async function countVideoView(videoId,viewLabel) {
+  if(viewedVideos.has(videoId)) return;
+  viewedVideos.add(videoId);
+
+  const {error} = await db.rpc("increment_video_views",{
+    video_id_input:videoId
+  });
+
+  if(error) {
+    viewedVideos.delete(videoId);
+    console.error("View count error:",error);
+    return;
+  }
+
+  const video = allVideos.find(v => v.id === videoId);
+  if(video) {
+    video.views = Number(video.views || 0) + 1;
+    viewLabel.textContent = "👁 " + video.views + " Views";
+  }
 }
 
 function makeCard(video,url) {
@@ -439,6 +409,7 @@ function makeCard(video,url) {
   const player = document.createElement("video");
   player.controls = true;
   player.preload = "metadata";
+  player.playsInline = true;
   player.src = url;
 
   const body = document.createElement("div");
@@ -455,13 +426,20 @@ function makeCard(video,url) {
   date.className = "muted";
   safeText(date,new Date(video.created_at).toLocaleDateString());
 
+  const views = document.createElement("p");
+  views.className = "muted";
+  views.textContent = "👁 " + Number(video.views || 0) + " Views";
+
+  player.addEventListener("play",() => {
+    countVideoView(video.id,views);
+  });
+
   const actions = document.createElement("div");
   actions.className = "actions";
 
   const likeBtn = document.createElement("button");
   const liked = myLikes.has(video.id);
   const count = likeCounts.get(video.id) || 0;
-
   likeBtn.className = liked ? "like-btn liked" : "like-btn";
   likeBtn.textContent = (liked ? "❤️ Liked " : "🤍 Like ") + count;
   likeBtn.onclick = () => toggleLike(video.id,likeBtn);
@@ -480,7 +458,7 @@ function makeCard(video,url) {
   download.appendChild(downloadBtn);
   actions.append(likeBtn,download);
 
-  body.append(title,desc,date,actions);
+  body.append(title,desc,date,views,actions);
   body.appendChild(makeCommentsSection(video));
   card.append(player,body);
 
@@ -495,21 +473,18 @@ async function loadVideos() {
   loading.textContent = "Loading videos...";
   $("videoGrid").appendChild(loading);
 
-  const {data,error} = await db
-    .from("videos")
+  const {data,error} = await db.from("videos")
     .select("*")
     .eq("status","published")
     .order("created_at",{ascending:false});
 
   if(error) {
-    $("videoGrid").replaceChildren();
     showMessage("Could not load videos: " + error.message);
     console.error(error);
     return;
   }
 
   allVideos = data || [];
-
   await loadLikeData();
   await loadCommentsData();
   await renderVideos(getFilteredVideos());
@@ -527,8 +502,7 @@ async function renderVideos(videos) {
   }
 
   for(const video of videos) {
-    const {data,error} = await db.storage
-      .from("videos")
+    const {data,error} = await db.storage.from("videos")
       .createSignedUrl(video.file_path,3600);
 
     if(error || !data?.signedUrl) {
@@ -551,8 +525,7 @@ async function toggleLike(videoId,button) {
   button.disabled = true;
 
   if(myLikes.has(videoId)) {
-    const {error} = await db
-      .from("video_likes")
+    const {error} = await db.from("video_likes")
       .delete()
       .eq("video_id",videoId)
       .eq("user_id",currentUser.id);
@@ -563,12 +536,10 @@ async function toggleLike(videoId,button) {
       return;
     }
   } else {
-    const {error} = await db
-      .from("video_likes")
-      .insert({
-        video_id:videoId,
-        user_id:currentUser.id
-      });
+    const {error} = await db.from("video_likes").insert({
+      video_id:videoId,
+      user_id:currentUser.id
+    });
 
     if(error) {
       showMessage("Like failed: " + error.message);
@@ -592,8 +563,7 @@ async function loadPendingVideos() {
   loading.textContent = "Loading pending videos...";
   list.appendChild(loading);
 
-  const {data,error} = await db
-    .from("videos")
+  const {data,error} = await db.from("videos")
     .select("*")
     .eq("status","pending")
     .order("created_at",{ascending:false});
@@ -605,11 +575,10 @@ async function loadPendingVideos() {
     msg.className = "muted";
     msg.textContent = "Could not load pending videos: " + error.message;
     list.appendChild(msg);
-    console.error(error);
     return;
   }
 
-  if(!data || data.length === 0) {
+  if(!data || !data.length) {
     const empty = document.createElement("p");
     empty.className = "muted";
     empty.textContent = "No pending videos. All caught up!";
@@ -655,15 +624,15 @@ async function loadPendingVideos() {
 }
 
 async function updateVideoStatus(videoId,status,button) {
-  if(!isAdmin) {
-    showMessage("Admin permission required.");
-    return;
-  }
+  if(!isAdmin) return showMessage("Admin permission required.");
 
   const action = status === "published" ? "approve" : "reject";
+  if(!confirm("Are you sure you want to " + action + " this video?")) return;
 
-  if(!confirm("Are you sure you want to " + action + " this video?")) {
-    return;
-  }
+  button.disabled = true;
 
-  button.
+  const {error} = await db.from("videos")
+    .update({status})
+    .eq("id",videoId);
+
+  if(er
